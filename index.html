@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ringfall — the 2-player arena duel</title>
+<meta name="description" content="Collect the orbs. Dash your rivals. Get out before the ring closes. A fast two-player arena duel you can play in your browser — solo against the bot, two players on one keyboard, or a party of up to ten with a room code.">
+<meta name="theme-color" content="#07080b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ringfall — the 2-player arena duel">
+<meta property="og:description" content="Collect the orbs. Dash your rivals. Get out before the ring closes.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<main id="app">
+
+  <!-- ============ MENU ============ -->
+  <section class="screen is-on" id="s-menu" aria-label="Main menu">
+    <div class="menu-wrap">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="Ringfall">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="58 20" transform="rotate(-42 16 16)"/>
+            <path d="M16 8.4 21.2 21H10.8Z" fill="currentColor"/>
+          </svg>
+          <span>Ringfall</span>
+        </a>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="btn-sound" aria-label="Toggle sound" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/><path class="wave" d="M15.4 9a4.2 4.2 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="mute-x" d="m15.6 9.4 5 5.2m0-5.2-5 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+          <button class="ghost-btn" id="btn-hall">Hall of fame</button>
+          <button class="ghost-btn" id="btn-help">How to play</button>
+        </div>
+      </header>
+
+      <div class="menu-grid" id="top">
+        <div class="menu-copy">
+          <p class="eyebrow"><span class="pulse-dot"></span> Arena duel &middot; 1–10 players</p>
+          <h1 class="wordmark">RING<span>FALL</span></h1>
+          <p class="pitch">Collect the orbs. Dash your rivals. Get out before the ring closes.</p>
+
+          <label class="field" for="inp-name">
+            <span class="field-label">Your name</span>
+            <input id="inp-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Player one" aria-describedby="name-hint">
+            <span class="field-hint" id="name-hint">Shown on the board and the winner screen.</span>
+          </label>
+
+          <div class="mode-list">
+            <button class="mode" data-mode="solo">
+              <span class="mode-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.1" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.4 20c0-3.1 2.5-5.2 5.6-5.2s5.6 2.1 5.6 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </span>
+              <span class="mode-text">
+                <b>Solo run</b>
+                <i>You against the bot. Learn the ring.</i>
+              </span>
+              <span class="mode-keys split"><kbd>WASD</kbd><kbd>SPACE</kbd></span>
+              <span class="mode-go" aria-hidden="true">→</span>
+            </button>
+
+            <button class="mode" data-mode="local">
+              <span class="mode-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="2.6" y="7" width="18.8" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.6h1.4M9.4 10.6H11M12.8 10.6h1.4M16.2 10.6h1.4M8.6 14.2h6.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </span>
+              <span class="mode-text">
+                <b>Local duel</b>
+                <i>Two players, one keyboard. Same room.</i>
+              </span>
+              <span class="mode-keys split"><kbd>WASD</kbd><kbd>↑←↓→</kbd></span>
+              <span class="mode-go" aria-hidden="true">→</span>
+            </button>
+
+            <button class="mode" data-mode="party">
+              <span class="mode-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="9" cy="8.4" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16.4" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".6"/><path d="M3.6 19c0-2.8 2.4-4.6 5.4-4.6s5.4 1.8 5.4 4.6M15 14.6c2.6-.4 5.4 1 5.4 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </span>
+              <span class="mode-text">
+                <b>Party room</b>
+                <i>Host a code, up to 10 players online.</i>
+              </span>
+              <span class="mode-keys"><span class="tag">CODE</span></span>
+              <span class="mode-go" aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <div class="best-strip" id="best-strip" hidden>
+            <span class="best-label">Your best</span>
+            <strong class="best-value" id="best-score">0</strong>
+            <span class="best-meta" id="best-mode"></span>
+          </div>
+
+          <p class="micro">No install. No account. Runs in any modern browser.</p>
+        </div>
+
+        <div class="menu-art" aria-hidden="true">
+          <div class="art-frame">
+            <canvas id="art-canvas"></canvas>
+            <div class="art-tag"><span class="art-dot"></span> Live arena preview</div>
+          </div>
+          <div class="art-legend">
+            <span class="lg-item"><i class="lg lg-orb"></i>Orb<b>+1</b></span>
+            <span class="lg-item"><i class="lg lg-gold"></i>Gold<b>+3</b></span>
+            <span class="lg-item"><i class="lg lg-ring"></i>Ring<b>burns</b></span>
+            <span class="lg-item"><i class="lg lg-dash"></i>Dash<b>steals</b></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PARTY ============ -->
+  <section class="screen" id="s-party" aria-label="Party room">
+    <div class="party-wrap">
+      <header class="subbar">
+        <button class="back-btn" id="btn-party-back" aria-label="Back to menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Menu
+        </button>
+        <div class="subbar-title">Party room</div>
+        <div class="subbar-meta">up to 10 players</div>
+      </header>
+
+      <div class="party-choose" data-when="choose">
+        <button class="party-card" id="btn-host">
+          <span class="pc-eyebrow">Start something</span>
+          <span class="pc-title">Host a room</span>
+          <span class="pc-body">You get a five-letter code. Send it to anyone, anywhere. They paste it in and drop straight into your arena.</span>
+          <span class="pc-cta">Create room code <i>→</i></span>
+        </button>
+
+        <div class="party-card is-quiet">
+          <span class="pc-eyebrow">Got a code?</span>
+          <span class="pc-title">Join a room</span>
+          <label class="code-field" for="inp-code">
+            <input id="inp-code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE" aria-label="Room code">
+          </label>
+          <button class="btn primary wide" id="btn-join">Join room</button>
+          <span class="pc-error" id="join-error" role="status"></span>
+        </div>
+      </div>
+
+      <div class="party-room" data-when="room">
+        <div class="room-left">
+          <p class="room-label" id="room-role-label">Your room code</p>
+          <div class="code-display" id="room-code">-----</div>
+          <div class="code-actions">
+            <button class="btn small" id="btn-copy-code">Copy code</button>
+            <button class="btn small ghost" id="btn-share">Copy invite link</button>
+          </div>
+          <div class="room-note" id="party-status">Waiting for players…</div>
+          <button class="btn primary wide" id="btn-start" hidden>Start match</button>
+          <button class="btn ghost wide" id="btn-leave-room">Leave room</button>
+        </div>
+        <div class="room-right">
+          <div class="room-head"><span>Players</span><b id="room-count">1 / 10</b></div>
+          <ul class="room-list" id="party-players"></ul>
+          <div class="room-tip">Everyone plays with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> and <kbd>Space</kbd> to dash.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section class="screen" id="s-game" aria-label="Match">
+    <div class="game-shell">
+      <div class="game-main" id="game-main">
+        <canvas id="game-canvas"></canvas>
+
+        <div class="hud">
+          <div class="hud-top">
+            <div class="hud-chip"><span class="hud-k">Phase</span><b id="hud-phase">1</b></div>
+            <div class="hud-timer" id="hud-timer">3:00</div>
+            <div class="hud-chip right"><span class="hud-k">First to</span><b id="hud-target">20</b></div>
+          </div>
+          <div class="hud-dashes" id="hud-dashes"></div>
+          <div class="hud-banner" id="hud-banner" aria-live="polite"></div>
+        </div>
+
+        <div class="countdown" id="countdown" aria-hidden="true"><span>3</span></div>
+
+        <div class="pause-card" id="pause-card" hidden>
+          <p class="pc-eyebrow">Paused</p>
+          <h2>Take a breath.</h2>
+          <div class="pause-actions">
+            <button class="btn primary" id="btn-pause-resume">Resume</button>
+            <button class="btn ghost" id="btn-pause-quit">Leave match</button>
+          </div>
+        </div>
+
+        <button class="exit-btn" id="btn-exit" aria-label="Leave match">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+
+        <div class="touchpad" id="touchpad" aria-hidden="true">
+          <div class="dpad" id="dpad">
+            <span></span>
+            <button type="button" data-dir="up" aria-label="Up">▲</button>
+            <span></span>
+            <button type="button" data-dir="left" aria-label="Left">◀</button>
+            <span></span>
+            <button type="button" data-dir="right" aria-label="Right">▶</button>
+            <span></span>
+            <button type="button" data-dir="down" aria-label="Down">▼</button>
+            <span></span>
+          </div>
+          <button type="button" class="dash-btn" id="btn-touch-dash">Dash</button>
+        </div>
+      </div>
+
+      <aside class="board" aria-label="Live standings">
+        <div class="board-head"><span>Live</span><b>standings</b></div>
+        <ol class="board-list" id="board-list"></ol>
+        <div class="board-log">
+          <div class="board-feed" id="board-feed" aria-label="Match feed"></div>
+          <div class="board-rules" id="board-rules">
+            <span class="br-tag">How to win</span>
+            <ul class="br-list">
+              <li><i class="br-dot" style="background:#eef3ff"></i><span>Grab an orb</span><b>+1</b></li>
+              <li><i class="br-dot" style="background:#ffc94a"></i><span>Golden orb</span><b>+3</b></li>
+              <li><i class="br-dot" style="background:#ff5c39"></i><span>Dash into a rival</span><b>steal 1</b></li>
+              <li><i class="br-dot" style="background:#ff5c39"></i><span>Caught outside the ring</span><b>burns</b></li>
+            </ul>
+          </div>
+        </div>
+        <div class="board-info" id="board-info"></div>
+        <div class="board-target">
+          <div class="bt-head"><span>Target <b id="bt-target">38</b></span><span id="bt-lead">—</span></div>
+          <div class="bt-track" id="bt-track"></div>
+        </div>
+        <div class="board-foot">
+          <span id="board-mode">Local duel</span>
+          <span id="board-net" class="net-dot" hidden></span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section class="screen" id="s-over" aria-label="Match results">
+    <canvas class="confetti" id="confetti-canvas" aria-hidden="true"></canvas>
+    <div class="over-wrap">
+      <p class="eyebrow" id="over-eyebrow">Match complete</p>
+      <h2 class="over-title" id="over-title">Winner</h2>
+      <p class="over-sub" id="over-sub"></p>
+      <div class="podium" id="podium"></div>
+      <div class="ranking" id="ranking"></div>
+      <div class="over-actions">
+        <button class="btn primary" id="btn-rematch">Rematch</button>
+        <button class="btn" id="btn-home">Change mode</button>
+        <button class="btn ghost" id="btn-copy">Copy result</button>
+      </div>
+      <p class="over-hint" id="over-hint"></p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ OVERLAYS ============ -->
+<div class="modal" id="overlay-help" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <button class="modal-x" data-close aria-label="Close">✕</button>
+    <p class="pc-eyebrow">The whole game, in four lines</p>
+    <h2 id="help-title">How to play</h2>
+    <ol class="rules">
+      <li><b>Collect.</b> Drive over an orb: <em>+1</em>. Gold orbs pay <em>+3</em>.</li>
+      <li><b>Dash.</b> Hit a rival and you take a point off them. They get flung.</li>
+      <li><b>Stay inside.</b> The ring closes every round. Outside it, you burn points.</li>
+      <li><b>Win.</b> First to the target score, or the highest score when the clock hits zero.</li>
+    </ol>
+    <div class="keys-grid">
+      <div>
+        <span class="kg-title">Player one</span>
+        <span class="kg-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+        <span class="kg-row"><kbd>Space</kbd> dash</span>
+      </div>
+      <div>
+        <span class="kg-title">Player two</span>
+        <span class="kg-row"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> move</span>
+        <span class="kg-row"><kbd>Enter</kbd> dash</span>
+      </div>
+      <div>
+        <span class="kg-title">Party &amp; solo</span>
+        <span class="kg-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</span>
+        <span class="kg-row"><kbd>Space</kbd> dash</span>
+      </div>
+    </div>
+    <p class="modal-note">Esc pauses a local match. On a phone, use the on-screen pad.</p>
+  </div>
+</div>
+
+<div class="modal" id="overlay-hall" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="hall-title">
+    <button class="modal-x" data-close aria-label="Close">✕</button>
+    <p class="pc-eyebrow">Saved in this browser</p>
+    <h2 id="hall-title">Hall of fame</h2>
+    <div class="hall" id="hall-body"></div>
+    <p class="modal-note">Scores live in this browser only. Nothing is uploaded anywhere.</p>
+  </div>
+</div>
+
+<div class="modal" id="overlay-confirm" hidden>
+  <div class="modal-card is-small" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Leave the match?</h2>
+    <p class="modal-note" id="confirm-body">The round will keep going for everyone else.</p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="btn-confirm-no">Stay</button>
+      <button class="btn primary" id="btn-confirm-yes">Leave</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><div class="noscript">Ringfall needs JavaScript to run. Please enable it and reload.</div></noscript>
+
+<script src="js/vendor/peerjs.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/game.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
