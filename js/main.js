@@ -95,7 +95,7 @@
           RF.fx.unlock(); RF.fx.ui();
           var mode = btn.dataset.mode;
           commitName();
-          if (mode === 'party') { UI.show('s-party'); UI.setPartyState('choose'); return; }
+          if (mode === 'party') { hostError(''); joinError(''); UI.show('s-party'); UI.setPartyState('choose'); return; }
           startMatch(mode);
         });
       })(modes[i]);
@@ -138,9 +138,24 @@
       UI.show('s-menu');
     });
 
+    $('inp-host-code').addEventListener('input', function () {
+      var v = RF.cleanCode(this.value);
+      if (this.value !== v) this.value = v;
+      hostError('');
+    });
+    $('inp-host-code').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); doHost(); }
+    });
+    $('btn-gen-code').addEventListener('click', function () {
+      RF.fx.ui();
+      $('inp-host-code').value = RF.makeCode(5);
+      hostError('');
+    });
+
     $('inp-code').addEventListener('input', function () {
       var v = RF.cleanCode(this.value);
       if (this.value !== v) this.value = v;
+      joinError('');
     });
     $('inp-code').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); doJoin(); }
@@ -165,6 +180,12 @@
     $('btn-leave-room').addEventListener('click', leaveRoom);
   }
 
+  function hostError(msg) {
+    var el = $('host-error');
+    if (el) el.textContent = msg || '';
+    if (msg) RF.fx.err();
+  }
+
   function joinError(msg) {
     var el = $('join-error');
     if (el) el.textContent = msg || '';
@@ -174,23 +195,28 @@
   function doHost() {
     RF.fx.unlock();
     commitName();
+    var customCode = RF.cleanCode($('inp-host-code').value);
+    if (customCode.length > 0 && customCode.length < 3) {
+      hostError('Use at least 3 characters (or leave blank for random).');
+      return;
+    }
+    hostError('');
     joinError('');
     var btn = $('btn-host');
-    var cta = btn ? btn.querySelector('.pc-cta') : null;
     btn.disabled = true;
-    if (cta) cta.innerHTML = 'Creating room…';
+    btn.textContent = 'Creating…';
 
     var net = new RF.Net();
     S.net = net;
     net.onEvent = onNetEvent;
 
-    net.host(S.name, function (err, res) {
+    net.host(S.name, customCode, function (err, res) {
       btn.disabled = false;
-      if (cta) cta.innerHTML = 'Create room code <i>→</i>';
+      btn.textContent = 'Create room';
       if (err) {
-        UI.toast(err.message === 'timeout'
-          ? 'Room server timed out. Check your connection and try again.'
-          : 'Could not create a room. Check your connection.');
+        if (err.message === 'taken') hostError('That room code is already taken. Try another.');
+        else if (err.message === 'timeout') hostError('Room server timed out. Check your connection.');
+        else hostError('Could not create a room. Check your connection.');
         try { net.close(true); } catch (e) {}
         S.net = null;
         S.role = null;
@@ -208,7 +234,8 @@
     RF.fx.unlock();
     commitName();
     var code = RF.cleanCode($('inp-code').value);
-    if (code.length !== 5) { joinError('A room code is five characters.'); return; }
+    if (code.length < 3) { joinError('Enter a room code (3–12 characters).'); return; }
+    hostError('');
     joinError('');
     var btn = $('btn-join');
     btn.disabled = true;

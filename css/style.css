@@ -279,13 +279,16 @@ kbd{
 .pc-cta i{font-style:normal;transition:transform .2s var(--ease)}
 .party-card:hover .pc-cta i{transform:translateX(4px)}
 .party-card.is-quiet:hover{box-shadow:0 0 0 1px #333c4b}
+.code-row{display:flex;gap:8px;width:100%;align-items:stretch;margin-top:2px}
+.code-row .code-field{margin-top:0;flex:1;min-width:0}
+.code-gen{height:58px;padding:0 14px;border-radius:13px;font-size:12.5px;white-space:nowrap}
 .code-field{width:100%;margin-top:2px}
 .code-field input{
-  width:100%;height:62px;border-radius:13px;background:#0a0d12;border:1px solid #262c37;
-  text-align:center;font-family:var(--mono);font-size:26px;font-weight:700;letter-spacing:.34em;
-  text-indent:.34em;color:var(--text);text-transform:uppercase;transition:border-color .2s,box-shadow .2s;
+  width:100%;height:58px;padding:0 12px;border-radius:13px;background:#0a0d12;border:1px solid #262c37;
+  text-align:center;font-family:var(--mono);font-size:clamp(18px,2.8vw,22px);font-weight:700;letter-spacing:.16em;
+  text-indent:.16em;color:var(--text);text-transform:uppercase;transition:border-color .2s,box-shadow .2s;
 }
-.code-field input::placeholder{color:#2c323d;letter-spacing:.34em}
+.code-field input::placeholder{color:#2c323d;letter-spacing:.16em;font-size:15px}
 .code-field input:focus{outline:none;border-color:rgba(201,242,77,.6);box-shadow:0 0 0 4px rgba(201,242,77,.1)}
 .pc-error{font-size:12.5px;color:var(--coral);min-height:18px}
 

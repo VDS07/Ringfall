@@ -129,18 +129,26 @@
       </header>
 
       <div class="party-choose" data-when="choose">
-        <button class="party-card" id="btn-host">
-          <span class="pc-eyebrow">Start something</span>
+        <div class="party-card">
+          <span class="pc-eyebrow">Option 1 &middot; Create room</span>
           <span class="pc-title">Host a room</span>
-          <span class="pc-body">You get a five-letter code. Send it to anyone, anywhere. They paste it in and drop straight into your arena.</span>
-          <span class="pc-cta">Create room code <i>→</i></span>
-        </button>
+          <span class="pc-body">Make your own room code (3–12 characters) or roll a random one, then share it with friends.</span>
+          <div class="code-row">
+            <label class="code-field" for="inp-host-code">
+              <input id="inp-host-code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="MAKE CODE" aria-label="Create room code">
+            </label>
+            <button type="button" class="btn ghost code-gen" id="btn-gen-code" title="Generate random code">Random</button>
+          </div>
+          <button class="btn primary wide" id="btn-host">Create room</button>
+          <span class="pc-error" id="host-error" role="status"></span>
+        </div>
 
         <div class="party-card is-quiet">
-          <span class="pc-eyebrow">Got a code?</span>
+          <span class="pc-eyebrow">Option 2 &middot; Got a code?</span>
           <span class="pc-title">Join a room</span>
+          <span class="pc-body">Enter the host's code to drop straight into their lobby or live match.</span>
           <label class="code-field" for="inp-code">
-            <input id="inp-code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE" aria-label="Room code">
+            <input id="inp-code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ENTER CODE" aria-label="Enter room code">
           </label>
           <button class="btn primary wide" id="btn-join">Join room</button>
           <span class="pc-error" id="join-error" role="status"></span>

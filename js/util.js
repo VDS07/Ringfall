@@ -26,7 +26,7 @@
     return s;
   };
   RF.cleanCode = function (s) {
-    return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   };
 
   RF.esc = function (s) {

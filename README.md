@@ -23,7 +23,7 @@ A fast browser arena duel for 1–10 players. Collect orbs, dash into rivals to 
 
 - **Solo run** — 1v1 against **Vex**, the arena bot.
 - **Local duel** — Two players sharing one keyboard in the same browser.
-- **Party room** — Host a room to get a 5-character room code or invite link for up to **10 players** online. Guests join with the code, and the host starts the match (players joining mid-match drop straight into the arena).
+- **Party room** — Host a room with your own custom code (3–12 letters/numbers) or a generated random code and share the code or invite link for up to **10 players** online. Guests enter the code to join, and the host starts the match (players joining mid-match drop straight into the arena).
 
 ---
 

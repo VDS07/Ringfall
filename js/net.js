@@ -54,7 +54,9 @@
   };
 
   /* ---------------- host ---------------- */
-  Net.prototype.host = function (name, cb) {
+  Net.prototype.host = function (name, customCode, cb) {
+    if (typeof customCode === 'function') { cb = customCode; customCode = ''; }
+    var fixedCode = RF.cleanCode(customCode || '');
     var self = this;
     if (!hasPeer()) { cb(new Error('no-peerjs')); return; }
     this.role = 'host';
@@ -83,7 +85,7 @@
     function tryCode() {
       if (self.closed || done) return;
       if (attempt++ > 6) { finish(lastErr || new Error('no-code')); return; }
-      var code = RF.makeCode(5);
+      var code = fixedCode || RF.makeCode(5);
       var peer = new w.Peer(PREFIX + code, PEER_OPTS);
       activePeer = peer;
       var settled = false;
@@ -103,6 +105,7 @@
         if (!settled && t === 'unavailable-id') {
           settled = true;
           try { peer.destroy(); } catch (e) {}
+          if (fixedCode) { finish(new Error('taken')); return; }
           setTimeout(tryCode, 120);
           return;
         }
