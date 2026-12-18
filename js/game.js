@@ -42,6 +42,27 @@
     this.reset(players);
   }
 
+  function makePlayer(p, i) {
+    return {
+      id: p.id,
+      name: p.name || ('Player ' + (i + 1)),
+      color: p.color || RF.colorFrom(p.id || String(i)),
+      isBot: !!p.isBot,
+      local: !!p.local,
+      x: 0, y: 0, vx: 0, vy: 0,
+      score: 0,
+      burns: 0,
+      burnAcc: 0,
+      dashCd: 0,
+      dashT: 0,
+      dashDirX: 0, dashDirY: 0,
+      hitSet: null,
+      kbT: 0, kbX: 0, kbY: 0,
+      spawnFlash: 0,
+      bot: null
+    };
+  }
+
   Sim.prototype.reset = function (players) {
     this.t = 0;
     this.ringR = CFG.ARENA_R;
@@ -54,26 +75,7 @@
     this._snapped = false;
     this.orbs = [];
     this.events = [];
-    this.players = players.map(function (p, i) {
-      return {
-        id: p.id,
-        name: p.name || ('Player ' + (i + 1)),
-        color: p.color || RF.colorFrom(p.id || String(i)),
-        isBot: !!p.isBot,
-        local: !!p.local,
-        x: 0, y: 0, vx: 0, vy: 0,
-        score: 0,
-        burns: 0,
-        burnAcc: 0,
-        dashCd: 0,
-        dashT: 0,
-        dashDirX: 0, dashDirY: 0,
-        hitSet: null,
-        kbT: 0, kbX: 0, kbY: 0,
-        spawnFlash: 0,
-        bot: null
-      };
-    });
+    this.players = players.map(makePlayer);
 
     /* spawn everyone evenly on a ring, facing the centre */
     var n = this.players.length;
@@ -86,6 +88,18 @@
 
     this.seedOrbs();
     return this;
+  };
+
+  Sim.prototype.addPlayer = function (p) {
+    var existing = this.player(p.id);
+    if (existing) return existing;
+    var pl = makePlayer(p, this.players.length);
+    var a = Math.random() * Math.PI * 2;
+    var r = Math.min(180, this.ringR * 0.65);
+    pl.x = p.x != null ? p.x : Math.cos(a) * r;
+    pl.y = p.y != null ? p.y : Math.sin(a) * r;
+    this.players.push(pl);
+    return pl;
   };
 
   Sim.prototype.orbTarget = function () {

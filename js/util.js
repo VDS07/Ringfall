@@ -103,6 +103,8 @@
   /* ---- input: keyboard + touch, one place ---- */
   RF.keys = {
     down: Object.create(null),
+    joy: { x: 0, y: 0, active: false },
+    onClear: null,
     /* movement vector for a given key map */
     vec: function (map) {
       var x = 0, y = 0, d = RF.keys.down;
@@ -111,6 +113,10 @@
       if (d[map.left]) x -= 1;
       if (d[map.right]) x += 1;
       if (x && y) { x *= 0.7071; y *= 0.7071; }
+      if (x === 0 && y === 0 && map === RF.KEYS_P1 && RF.keys.joy.active) {
+        x = RF.keys.joy.x;
+        y = RF.keys.joy.y;
+      }
       return { x: x, y: y };
     },
     /* mutate in place: attachInput holds a reference to this object, so
@@ -119,6 +125,10 @@
     clear: function () {
       var d = RF.keys.down;
       for (var k in d) delete d[k];
+      RF.keys.joy.x = 0;
+      RF.keys.joy.y = 0;
+      RF.keys.joy.active = false;
+      if (RF.keys.onClear) RF.keys.onClear();
     }
   };
 

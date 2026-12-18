@@ -94,7 +94,18 @@
   };
 
   /* ---------------- countdown ---------------- */
+  var countdownTimer = null;
+  UI.cancelCountdown = function () {
+    clearTimeout(countdownTimer);
+    countdownTimer = null;
+    var el = $('countdown');
+    if (el) {
+      el.classList.remove('on');
+      el.innerHTML = '<span>3</span>';
+    }
+  };
   UI.countdown = function (from, done) {
+    UI.cancelCountdown();
     var el = $('countdown');
     if (!el) { done(); return; }
     var n = from;
@@ -103,7 +114,8 @@
       el.innerHTML = '<span>' + (n > 0 ? n : 'GO') + '</span>';
       RF.fx.count(n === 0);
       if (n <= 0) {
-        setTimeout(function () {
+        countdownTimer = setTimeout(function () {
+          countdownTimer = null;
           el.classList.remove('on');
           el.innerHTML = '<span>3</span>';
           done();
@@ -111,7 +123,7 @@
         return;
       }
       n--;
-      setTimeout(tick, 720);
+      countdownTimer = setTimeout(tick, 720);
     }
     tick();
   };

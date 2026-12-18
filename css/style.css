@@ -466,19 +466,41 @@ kbd{
 
 /* touch pad */
 .touchpad{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;align-items:flex-end;padding:14px 16px;pointer-events:none;z-index:3}
-.touchpad .dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;pointer-events:auto}
-.touchpad .dpad button{
-  border-radius:9px;background:rgba(20,24,32,.8);color:var(--text-2);
-  box-shadow:0 0 0 1px rgba(255,255,255,.12);display:grid;place-items:center;font-size:16px;
-  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+.touchpad .joystick{
+  position:relative;width:116px;height:116px;border-radius:50%;pointer-events:auto;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
 }
-.touchpad .dpad button:active,.touchpad .dpad button.on{background:rgba(201,242,77,.24);color:var(--lime)}
+.touchpad .joy-ring{
+  position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle at center,rgba(255,255,255,.04) 0%,rgba(20,24,32,.78) 72%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.14),inset 0 0 20px rgba(0,0,0,.45);
+  transition:box-shadow .16s;
+}
+.touchpad .joy-ring::after{
+  content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;
+  transform:translate(-50%,-50%);background:rgba(255,255,255,.14);
+}
+.touchpad .joystick.is-active .joy-ring{
+  box-shadow:0 0 0 1px rgba(201,242,77,.46),inset 0 0 24px rgba(201,242,77,.08);
+}
+.touchpad .joy-knob{
+  position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:rgba(238,243,255,.22);
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.32),0 8px 18px rgba(0,0,0,.48);
+  transition:transform .14s var(--ease),background .15s,box-shadow .15s;
+}
+.touchpad .joystick.is-active .joy-knob{
+  transition:none;background:rgba(201,242,77,.34);
+  box-shadow:0 0 0 1.5px rgba(201,242,77,.8),0 0 20px rgba(201,242,77,.28);
+}
 .touchpad .dash-btn{
   width:74px;height:74px;border-radius:50%;background:rgba(201,242,77,.16);color:var(--lime);
   box-shadow:0 0 0 1px rgba(201,242,77,.4);pointer-events:auto;font-size:11px;font-weight:700;
-  letter-spacing:.1em;text-transform:uppercase;-webkit-user-select:none;user-select:none;
+  letter-spacing:.1em;text-transform:uppercase;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
 }
-.touchpad .dash-btn:active{background:rgba(201,242,77,.3)}
+.touchpad .dash-btn:active,.touchpad .dash-btn.on{background:rgba(201,242,77,.32);box-shadow:0 0 0 1.5px rgba(201,242,77,.8)}
 
 /* ============================================================
    RESULTS

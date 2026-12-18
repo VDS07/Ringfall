@@ -200,16 +200,9 @@
         </button>
 
         <div class="touchpad" id="touchpad" aria-hidden="true">
-          <div class="dpad" id="dpad">
-            <span></span>
-            <button type="button" data-dir="up" aria-label="Up">▲</button>
-            <span></span>
-            <button type="button" data-dir="left" aria-label="Left">◀</button>
-            <span></span>
-            <button type="button" data-dir="right" aria-label="Right">▶</button>
-            <span></span>
-            <button type="button" data-dir="down" aria-label="Down">▼</button>
-            <span></span>
+          <div class="joystick" id="joystick" role="application" aria-label="Movement joystick">
+            <div class="joy-ring" aria-hidden="true"></div>
+            <div class="joy-knob" id="joy-knob" aria-hidden="true"></div>
           </div>
           <button type="button" class="dash-btn" id="btn-touch-dash">Dash</button>
         </div>
@@ -292,7 +285,7 @@
         <span class="kg-row"><kbd>Space</kbd> dash</span>
       </div>
     </div>
-    <p class="modal-note">Esc pauses a local match. On a phone, use the on-screen pad.</p>
+    <p class="modal-note">Esc pauses a local match. On a phone, use the on-screen joystick and dash button.</p>
   </div>
 </div>
 

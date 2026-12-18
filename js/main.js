@@ -23,10 +23,11 @@
     party: { code: '', players: [], hostId: 'h' },
     dashLatch: {},
     touchDash: false,
+    pendingClientDash: false,
     boardT: 0,
     netInT: 0,
     pingT: 0,
-    pendingInputs: {},
+    remoteInputs: {},
     art: null
   };
   RF.S = S;
@@ -131,9 +132,9 @@
      ========================================================= */
   function wireParty() {
     $('btn-party-back').addEventListener('click', function () {
+      if (S.net || S.role) { leaveRoom(); return; }
       RF.fx.ui();
-      if (S.net) { S.net.close(); S.net = null; }
-      S.role = null;
+      UI.setPartyState('choose');
       UI.show('s-menu');
     });
 
@@ -175,7 +176,9 @@
     commitName();
     joinError('');
     var btn = $('btn-host');
+    var cta = btn ? btn.querySelector('.pc-cta') : null;
     btn.disabled = true;
+    if (cta) cta.innerHTML = 'Creating room…';
 
     var net = new RF.Net();
     S.net = net;
@@ -183,9 +186,14 @@
 
     net.host(S.name, function (err, res) {
       btn.disabled = false;
+      if (cta) cta.innerHTML = 'Create room code <i>→</i>';
       if (err) {
-        UI.toast('Could not create a room. Check your connection.');
+        UI.toast(err.message === 'timeout'
+          ? 'Room server timed out. Check your connection and try again.'
+          : 'Could not create a room. Check your connection.');
+        try { net.close(true); } catch (e) {}
         S.net = null;
+        S.role = null;
         return;
       }
       S.role = 'host';
@@ -221,11 +229,12 @@
         else joinError('Could not connect. Try again in a moment.');
         try { net.close(true); } catch (e) {}
         S.net = null;
+        S.role = null;
         return;
       }
       S.role = 'client';
       S.mode = 'party';
-      S.party.code = code;
+      S.party = { code: code, players: [], hostId: 'h' };
       enterRoom();
       UI.toast('Connected — waiting for the host');
     });
@@ -269,24 +278,32 @@
     if (type === 'join') {
       if (S.party.players.length >= RF.Net.MAX_PLAYERS) return;
       var idx = S.party.players.length % PALETTE.length;
-      S.party.players.push({ id: payload.id, name: payload.name, color: PALETTE[idx], isBot: false });
+      var joined = { id: payload.id, name: payload.name, color: PALETTE[idx], isBot: false };
+      S.party.players.push(joined);
       RF.fx.join();
       UI.toast(payload.name + ' joined');
-      if (S.phase === 'play' || S.phase === 'countdown') {
-        /* mid-match joiner drops straight into the arena */
-        if (S.sim) {
-          var a = Math.random() * Math.PI * 2;
-          S.sim.players.push({
-            id: payload.id, name: payload.name, color: PALETTE[idx], isBot: false,
-            local: false, x: Math.cos(a) * 180, y: Math.sin(a) * 180,
-            vx: 0, vy: 0, score: 0, burns: 0, dashCd: 0, dashT: 0, hitSet: null
-          });
-          UI.toast(payload.name + ' is in the arena');
-        }
-      }
       UI.renderRoster(S.party.players, S.party.hostId, 'h');
       broadcastRoster();
-      if (S.phase === 'idle') {
+      if ((S.phase === 'play' || S.phase === 'countdown') && S.sim) {
+        /* mid-match joiner drops straight into the arena */
+        var added = S.sim.addPlayer(joined);
+        if (S.net) {
+          S.net.broadcast({
+            t: 'add',
+            p: { id: added.id, name: added.name, color: added.color, x: added.x, y: added.y }
+          }, payload.id);
+          S.net.sendTo(payload.id, {
+            t: 'start',
+            p: S.sim.players.map(function (q) {
+              return { id: q.id, name: q.name, color: q.color, local: q.id === payload.id };
+            }),
+            target: S.sim.target,
+            live: S.phase === 'play',
+            snap: S.sim.snapshot()
+          });
+        }
+        UI.toast(payload.name + ' is in the arena');
+      } else if (S.phase === 'idle') {
         $('party-status').textContent = S.party.players.length + ' in the room.';
       }
       return;
@@ -296,6 +313,7 @@
       for (var i = 0; i < S.party.players.length; i++) {
         if (S.party.players[i].id === payload.id) { S.party.players.splice(i, 1); break; }
       }
+      delete S.remoteInputs[payload.id];
       UI.toast(payload.name + ' left');
       UI.renderRoster(S.party.players, S.party.hostId, 'h');
       broadcastRoster();
@@ -303,7 +321,15 @@
     }
 
     if (type === 'input') {
-      S.pendingInputs[payload.id] = payload;
+      var ix = +payload.x || 0, iy = +payload.y || 0;
+      var mag = Math.hypot(ix, iy);
+      if (mag > 1) { ix /= mag; iy /= mag; }
+      var prev = S.remoteInputs[payload.id];
+      S.remoteInputs[payload.id] = {
+        x: ix,
+        y: iy,
+        dash: (prev && prev.dash) || !!payload.d
+      };
       return;
     }
 
@@ -316,6 +342,16 @@
 
     if (type === 'start') {
       clientStartMatch(payload);
+      return;
+    }
+
+    if (type === 'add') {
+      if (S.sim && payload.p) S.sim.addPlayer(payload.p);
+      return;
+    }
+
+    if (type === 'ev') {
+      if (payload.e && S.sim) handleEvents(payload.e);
       return;
     }
 
@@ -338,7 +374,7 @@
           }
         }
       }
-      if (S.phase !== 'over') finishMatch();
+      if (S.phase !== 'over') finishMatch(payload.reason);
       return;
     }
 
@@ -347,7 +383,10 @@
       if (S.net) { S.net.close(true); S.net = null; }
       S.role = null;
       S.phase = 'idle';
+      S.party = { code: '', players: [], hostId: 'h' };
       stopLoop();
+      if (UI.stopConfetti) UI.stopConfetti();
+      UI.closeAllModals();
       UI.setPartyState('choose');
       UI.show('s-menu');
       return;
@@ -356,6 +395,11 @@
     if (type === 'ping') {
       var dot = $('board-net');
       if (dot) dot.title = payload + ' ms';
+      return;
+    }
+
+    if (type === 'error') {
+      UI.toast('Room connection interrupted. Reconnecting…');
       return;
     }
   }
@@ -388,15 +432,13 @@
     beginMatch(players);
   }
 
-  function beginMatch(players) {
+  function prepareArena(modeText, isClient) {
     UI.show('s-game');
     S.phase = 'countdown';
     S.dashLatch = {};
-    S.pendingInputs = {};
-
-    var sim = new RF.Sim(players, { botLevel: 3 });
-    S.sim = sim;
-    S.myIds = sim.players.filter(function (p) { return p.local; }).map(function (p) { return p.id; });
+    S.remoteInputs = {};
+    S.touchDash = false;
+    S.pendingClientDash = false;
 
     if (!S.renderer) S.renderer = new RF.Renderer($('game-canvas'));
     S.renderer.resize();
@@ -407,21 +449,31 @@
     UI.feedReset();
     UI.clearFeed();
 
-    $('board-mode').textContent =
-      S.mode === 'solo' ? 'Solo vs bot' :
-      S.mode === 'local' ? 'Local duel' : 'Party · ' + S.party.code;
+    $('board-mode').textContent = modeText;
+    $('board-net').hidden = !isClient;
     UI.setInfo(S.mode, S.party ? S.party.code : null);
-    var netDot = $('board-net');
-    netDot.hidden = S.role !== 'client';
+    $('hud-banner').classList.remove('on');
+    $('pause-card').hidden = true;
+  }
+
+  function beginMatch(players) {
+    var sim = new RF.Sim(players, { botLevel: 3 });
+    S.sim = sim;
+    S.myIds = sim.players.filter(function (p) { return p.local; }).map(function (p) { return p.id; });
+
+    prepareArena(
+      S.mode === 'solo' ? 'Solo vs bot' :
+      S.mode === 'local' ? 'Local duel' : 'Party · ' + S.party.code,
+      S.role === 'client'
+    );
 
     UI.setHud({ phase: sim.phase, t: 0, target: sim.target, players: sim.players, overtime: false });
     UI.setBoard(sim, S.myIds);
-    $('hud-banner').classList.remove('on');
-    $('pause-card').hidden = true;
 
     startLoop();
 
     UI.countdown(3, function () {
+      if (S.phase !== 'countdown') return;
       S.phase = 'play';
       S.last = performance.now();
       UI.banner(S.mode === 'party' ? 'Fight for the orbs' : 'Collect. Dash. Survive.', 1600);
@@ -431,6 +483,7 @@
   /* ---- party: host starts ---- */
   function hostStartMatch() {
     if (!S.net || S.role !== 'host') return;
+    if (S.phase === 'countdown') return;
     if (S.party.players.length < 1) return;
     var players = makePlayers('party');
     var sim = new RF.Sim(players, { botLevel: 3 });
@@ -438,17 +491,8 @@
     S.mode = 'party';
     S.myIds = ['h'];
 
-    S.net.broadcast({
-      t: 'start',
-      p: players.map(function (p) {
-        return { id: p.id, name: p.name, color: p.color, local: p.id === 'h' };
-      }),
-      target: sim.target
-    });
-
-    /* A client must never be told that somebody else's token is theirs.
-       Follow up with a private payload that marks only that client's player
-       as local. Without this every guest believes it controls the host. */
+    /* Each guest receives a private payload marking only their own player
+       as local so nobody believes they control the host or another guest. */
     for (var ci = 0; ci < S.net.conns.length; ci++) {
       var cid = S.net.conns[ci].id;
       S.net.sendTo(cid, {
@@ -460,28 +504,13 @@
       });
     }
 
-    UI.show('s-game');
-    S.phase = 'countdown';
-    S.dashLatch = {};
-    S.pendingInputs = {};
-
-    if (!S.renderer) S.renderer = new RF.Renderer($('game-canvas'));
-    S.renderer.resize();
-    S.renderer.parts.length = 0;
-    S.renderer.rings.length = 0;
-    S.renderer.ghosts = {};
-    S.renderer.floaters.length = 0;
-    UI.feedReset();
-    UI.clearFeed();
-
-    $('board-mode').textContent = 'Party · ' + S.party.code;
-    $('board-net').hidden = true;
-    UI.setInfo('party', S.party.code);
+    prepareArena('Party · ' + S.party.code, false);
     UI.setHud({ phase: 1, t: 0, target: sim.target, players: sim.players, overtime: false });
     UI.setBoard(sim, S.myIds);
 
     startLoop();
     UI.countdown(3, function () {
+      if (S.phase !== 'countdown') return;
       S.phase = 'play';
       S.last = performance.now();
       UI.banner('Fight for the orbs', 1600);
@@ -497,44 +526,36 @@
     });
     var sim = new RF.Sim(players, { botLevel: 3 });
     sim.target = payload.target || sim.target;
+    if (payload.snap) sim.applySnapshot(payload.snap);
     S.sim = sim;
     S.myIds = sim.players.filter(function (p) { return p.local; }).map(function (p) { return p.id; });
 
-    UI.show('s-game');
-    S.phase = 'countdown';
-    S.dashLatch = {};
-    S.pendingInputs = {};
-
-    if (!S.renderer) S.renderer = new RF.Renderer($('game-canvas'));
-    S.renderer.resize();
-    S.renderer.parts.length = 0;
-    S.renderer.rings.length = 0;
-    S.renderer.ghosts = {};
-    S.renderer.floaters.length = 0;
-    UI.feedReset();
-    UI.clearFeed();
-
-    $('board-mode').textContent = 'Party · ' + S.party.code;
-    $('board-net').hidden = false;
-    UI.setInfo('party', S.party.code);
-    UI.setHud({ phase: 1, t: 0, target: sim.target, players: sim.players, overtime: false });
+    prepareArena('Party · ' + S.party.code, true);
+    UI.setHud({ phase: sim.phase, t: sim.t, target: sim.target, players: sim.players, overtime: sim.overtime });
     UI.setBoard(sim, S.myIds);
 
     startLoop();
+    if (payload.live) {
+      S.phase = 'play';
+      S.last = performance.now();
+      UI.banner('Fight for the orbs', 1400);
+      return;
+    }
     UI.countdown(3, function () {
+      if (S.phase !== 'countdown') return;
       S.phase = 'play';
       S.last = performance.now();
     });
   }
 
-  function finishMatch() {
+  function finishMatch(overReason) {
     if (S.phase === 'over') return;
     S.phase = 'over';
     stopLoop();
 
     var sim = S.sim;
     var rank = sim.ranking();
-    var reason = sim.done ? (sim.t >= RF.CFG.MATCH_TIME ? 'time' : 'target') : 'time';
+    var reason = overReason || (sim.done ? (sim.t >= RF.CFG.MATCH_TIME ? 'time' : 'target') : 'time');
 
     var meId = S.myIds.length ? S.myIds[0] : null;
     var me = meId ? sim.player(meId) : null;
@@ -579,6 +600,7 @@
         t: 'over',
         winnerId: sim.winnerId,
         draw: sim.draw,
+        reason: reason,
         rank: rank.map(function (p) { return { id: p.id, name: p.name, score: p.score }; })
       });
     }
@@ -597,6 +619,7 @@
     S.running = false;
     if (S.raf) cancelAnimationFrame(S.raf);
     S.raf = 0;
+    UI.cancelCountdown();
   }
 
   function loop(now) {
@@ -652,28 +675,37 @@
       inputs['h'] = readInput(RF.KEYS_P1, 'h');
       inputs['p2'] = readInput(RF.KEYS_P2, 'p2');
     } else {
-      /* solo and party host both use WASD + space (or arrows) */
+      /* solo and party host both use WASD + space (or arrows / touch) */
       var v = RF.keys.vec(RF.KEYS_P1);
       if (v.x === 0 && v.y === 0) v = RF.keys.vec(RF.KEYS_P2);
-      var dash = edgeDash('h', RF.keys.down[' '] || RF.keys.down['enter']);
+      var dash = edgeDash('h', RF.keys.down[' '] || RF.keys.down['enter']) || S.touchDash;
+      S.touchDash = false;
       inputs['h'] = { x: v.x, y: v.y, dash: dash };
     }
 
-    /* remote players in a party */
+    /* remote players in a party: keep last move vector between 30 Hz packets,
+       consume dash once */
     if (S.mode === 'party') {
-      for (var id in S.pendingInputs) {
-        if (!Object.prototype.hasOwnProperty.call(S.pendingInputs, id)) continue;
-        var pi = S.pendingInputs[id];
-        inputs[id] = { x: pi.x, y: pi.y, dash: pi.d };
+      for (var id in S.remoteInputs) {
+        if (!Object.prototype.hasOwnProperty.call(S.remoteInputs, id)) continue;
+        var ri = S.remoteInputs[id];
+        inputs[id] = { x: ri.x, y: ri.y, dash: !!ri.dash };
+        ri.dash = false;
       }
-      S.pendingInputs = {};
     }
 
     var events = sim.step(dt, inputs);
     handleEvents(events);
 
-    /* push snapshots to the room */
+    /* push events & snapshots to the room */
     if (S.role === 'host' && S.net) {
+      if (events && events.length) {
+        var netEv = [];
+        for (var ei = 0; ei < events.length; ei++) {
+          if (events[ei].type !== 'over') netEv.push(events[ei]);
+        }
+        if (netEv.length) S.net.broadcast({ t: 'ev', e: netEv });
+      }
       S.netInT += dt;
       if (S.netInT >= 1 / 30) {
         S.netInT = 0;
@@ -687,12 +719,17 @@
     var sim = S.sim;
     var v = RF.keys.vec(RF.KEYS_P1);
     if (v.x === 0 && v.y === 0) v = RF.keys.vec(RF.KEYS_P2);
-    var dash = edgeDash('h', RF.keys.down[' '] || RF.keys.down['enter']);
+    var dash = edgeDash('h', RF.keys.down[' '] || RF.keys.down['enter']) || S.touchDash;
+    if (dash) {
+      S.touchDash = false;
+      S.pendingClientDash = true;
+    }
 
     S.netInT += dt;
-    if (S.netInT >= 1 / 30) {
+    if (S.netInT >= 1 / 30 || S.pendingClientDash) {
       S.netInT = 0;
-      if (S.net) S.net.sendInput(v.x, v.y, dash);
+      if (S.net) S.net.sendInput(v.x, v.y, S.pendingClientDash);
+      S.pendingClientDash = false;
     }
 
     S.pingT += dt;
@@ -709,6 +746,10 @@
       for (var i = 0; i < map.dashAlt.length; i++) if (RF.keys.down[map.dashAlt[i]]) down = true;
     }
     var d = edgeDash(id, down);
+    if (map === RF.KEYS_P1 && S.touchDash) {
+      d = true;
+      S.touchDash = false;
+    }
     return { x: v.x, y: v.y, dash: d };
   }
 
@@ -809,30 +850,82 @@
       }
     });
 
-    /* touch pad */
-    var dpad = $('dpad');
-    if (dpad) {
-      var map = { up: 'w', left: 'a', right: 'd', down: 's' };
-      var btns = dpad.querySelectorAll('button');
-      for (var i = 0; i < btns.length; i++) {
-        (function (b) {
-          var key = map[b.dataset.dir];
-          function on(e) { e.preventDefault(); RF.keys.down[key] = true; b.classList.add('on'); }
-          function off(e) { if (e) e.preventDefault(); RF.keys.down[key] = false; b.classList.remove('on'); }
-          b.addEventListener('pointerdown', on);
-          b.addEventListener('pointerup', off);
-          b.addEventListener('pointercancel', off);
-          b.addEventListener('pointerleave', off);
-        })(btns[i]);
-      }
+    /* virtual touch joystick + dash */
+    var joy = $('joystick');
+    var knob = $('joy-knob');
+    var joyPid = null;
+
+    function resetJoystick() {
+      joyPid = null;
+      RF.keys.joy.x = 0;
+      RF.keys.joy.y = 0;
+      RF.keys.joy.active = false;
+      if (joy) joy.classList.remove('is-active');
+      if (knob) knob.style.transform = '';
     }
+    RF.keys.onClear = resetJoystick;
+
+    if (joy && knob) {
+      var updateJoy = function (clientX, clientY) {
+        var r = joy.getBoundingClientRect();
+        var cx = r.left + r.width / 2;
+        var cy = r.top + r.height / 2;
+        var maxR = Math.max(16, r.width * 0.36);
+        var dx = clientX - cx;
+        var dy = clientY - cy;
+        var dist = Math.hypot(dx, dy);
+        var clamped = Math.min(dist, maxR);
+        var kx = dist > 0.001 ? (dx / dist) * clamped : 0;
+        var ky = dist > 0.001 ? (dy / dist) * clamped : 0;
+        knob.style.transform = 'translate(calc(-50% + ' + kx.toFixed(1) + 'px), calc(-50% + ' + ky.toFixed(1) + 'px))';
+
+        var norm = dist / maxR;
+        if (norm <= 0.12 || dist <= 0.001) {
+          RF.keys.joy.x = 0;
+          RF.keys.joy.y = 0;
+          RF.keys.joy.active = false;
+        } else {
+          var mag = RF.clamp((norm - 0.12) / 0.88, 0, 1);
+          RF.keys.joy.x = (dx / dist) * mag;
+          RF.keys.joy.y = (dy / dist) * mag;
+          RF.keys.joy.active = true;
+        }
+      };
+
+      joy.addEventListener('pointerdown', function (e) {
+        if (joyPid !== null) return;
+        e.preventDefault();
+        joyPid = e.pointerId;
+        joy.classList.add('is-active');
+        try { joy.setPointerCapture(e.pointerId); } catch (err) {}
+        updateJoy(e.clientX, e.clientY);
+      });
+      joy.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== joyPid) return;
+        e.preventDefault();
+        updateJoy(e.clientX, e.clientY);
+      });
+      var endJoy = function (e) {
+        if (e.pointerId !== joyPid) return;
+        e.preventDefault();
+        resetJoystick();
+      };
+      joy.addEventListener('pointerup', endJoy);
+      joy.addEventListener('pointercancel', endJoy);
+      joy.addEventListener('lostpointercapture', endJoy);
+    }
+
     var td = $('btn-touch-dash');
     if (td) {
+      var dashOff = function () { td.classList.remove('on'); };
       td.addEventListener('pointerdown', function (e) {
         e.preventDefault();
-        RF.keys.down[' '] = true;
-        setTimeout(function () { RF.keys.down[' '] = false; }, 90);
+        S.touchDash = true;
+        td.classList.add('on');
       });
+      td.addEventListener('pointerup', dashOff);
+      td.addEventListener('pointercancel', dashOff);
+      td.addEventListener('pointerleave', dashOff);
     }
   }
 

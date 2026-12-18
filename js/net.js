@@ -12,6 +12,23 @@
   var PREFIX = 'ringfall-v1-';
   var MAX_PLAYERS = 10;
   var SNAP_HZ = 20;
+  var PEER_OPTS = {
+    debug: 0,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        {
+          urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+          username: 'peerjs',
+          credential: 'peerjsp'
+        }
+      ],
+      sdpSemantics: 'unified-plan'
+    }
+  };
 
   function hasPeer() { return typeof w.Peer === 'function'; }
 
@@ -45,38 +62,69 @@
     this.myId = 'h';
 
     var attempt = 0;
+    var netRetries = 0;
+    var done = false;
+    var lastErr = null;
+    var activePeer = null;
+    var openTimer = setTimeout(function () {
+      if (done || self.closed) return;
+      done = true;
+      try { if (activePeer) activePeer.destroy(); } catch (e) {}
+      cb(new Error('timeout'));
+    }, 14000);
+
+    function finish(err, res) {
+      if (done) return;
+      done = true;
+      clearTimeout(openTimer);
+      cb(err, res);
+    }
+
     function tryCode() {
-      if (self.closed) return;
-      if (attempt++ > 6) { cb(new Error('no-code')); return; }
+      if (self.closed || done) return;
+      if (attempt++ > 6) { finish(lastErr || new Error('no-code')); return; }
       var code = RF.makeCode(5);
-      var peer = new w.Peer(PREFIX + code, { debug: 0 });
+      var peer = new w.Peer(PREFIX + code, PEER_OPTS);
+      activePeer = peer;
       var settled = false;
 
       peer.on('open', function (id) {
-        if (settled) return;
+        if (settled || done || self.closed) { try { peer.destroy(); } catch (e) {} return; }
         settled = true;
         self.peer = peer;
         self.code = code;
         self.emit('open', { code: code, id: id });
-        cb(null, { code: code });
+        finish(null, { code: code });
       });
 
       peer.on('error', function (err) {
         var t = err && err.type;
-        if (!settled && (t === 'unavailable-id' || t === 'network' || t === 'server-error')) {
+        lastErr = err || lastErr;
+        if (!settled && t === 'unavailable-id') {
           settled = true;
           try { peer.destroy(); } catch (e) {}
           setTimeout(tryCode, 120);
           return;
         }
-        if (!settled) { settled = true; cb(err || new Error('peer-error')); return; }
+        if (!settled && (t === 'network' || t === 'server-error') && netRetries++ < 2) {
+          settled = true;
+          try { peer.destroy(); } catch (e) {}
+          setTimeout(tryCode, 350);
+          return;
+        }
+        if (!settled) {
+          settled = true;
+          try { peer.destroy(); } catch (e) {}
+          finish(err || new Error('peer-error'));
+          return;
+        }
         self.emit('error', err);
       });
 
       peer.on('connection', function (conn) { self._accept(conn); });
 
       peer.on('disconnected', function () {
-        if (!self.closed) { try { peer.reconnect(); } catch (e) {} }
+        if (!self.closed && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
       });
     }
     tryCode();
@@ -201,26 +249,41 @@
     this.name = name;
     this.code = code;
 
-    var done = false, timer = null;
-    var peer = new w.Peer(null, { debug: 0 });
+    var done = false, timer = null, hiRetry = null;
+    var peer = new w.Peer(null, PEER_OPTS);
     this.peer = peer;
 
     function fail(err) {
       if (done) return;
       done = true;
       if (timer) clearTimeout(timer);
+      if (hiRetry) clearTimeout(hiRetry);
       try { peer.destroy(); } catch (e) {}
       cb(err || new Error('join-failed'));
     }
 
+    timer = setTimeout(function () { fail(new Error('timeout')); }, 16000);
+
     peer.on('open', function () {
-      if (self.closed) return;
+      if (self.closed || done) return;
       var conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       self.conn = conn;
 
-      conn.on('open', function () {
+      function sendHi() {
+        if (done || self.closed) return;
         try { conn.send({ t: 'hi', name: name }); } catch (e) {}
-      });
+      }
+
+      if (conn.open) {
+        sendHi();
+      } else {
+        conn.on('open', function () {
+          sendHi();
+          hiRetry = setTimeout(function () {
+            if (!done && conn.open) sendHi();
+          }, 900);
+        });
+      }
 
       conn.on('data', function (m) {
         if (!m || typeof m !== 'object') return;
@@ -228,6 +291,7 @@
           if (done) return;
           done = true;
           if (timer) clearTimeout(timer);
+          if (hiRetry) clearTimeout(hiRetry);
           self.myId = m.id;
           self.emit('open', { code: code, id: m.id });
           cb(null, { id: m.id });
@@ -255,8 +319,6 @@
       conn.on('error', function () {
         if (!done) fail(new Error('conn-error'));
       });
-
-      timer = setTimeout(function () { fail(new Error('timeout')); }, 16000);
     });
 
     peer.on('error', function (err) {
@@ -267,7 +329,7 @@
     });
 
     peer.on('disconnected', function () {
-      if (!self.closed) { try { peer.reconnect(); } catch (e) {} }
+      if (!self.closed && !done && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
     });
   };
 
